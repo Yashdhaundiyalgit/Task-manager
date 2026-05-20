@@ -1,0 +1,91 @@
+// Prisma schema for Team Task Manager
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("member") // "admin" | "member"
+  createdAt DateTime @default(now())
+
+  createdProjects Project[]        @relation("ProjectCreator")
+  projectMembers  ProjectMember[]
+  createdTasks    Task[]           @relation("TaskCreator")
+  taskComments    TaskComment[]
+  taskAssignments TaskAssignment[]
+}
+
+model Project {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  createdById Int
+  createdAt   DateTime @default(now())
+
+  createdBy User            @relation("ProjectCreator", fields: [createdById], references: [id])
+  members   ProjectMember[]
+  tasks     Task[]
+}
+
+model TaskComment {
+  id        Int      @id @default(autoincrement())
+  body      String
+  taskId    Int
+  userId    Int
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+// Many-to-many: users ↔ projects
+model ProjectMember {
+  id        Int      @id @default(autoincrement())
+  projectId Int
+  userId    Int
+  joinedAt  DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+}
+
+// Multiple assignees per task
+model TaskAssignment {
+  id        Int      @id @default(autoincrement())
+  taskId    Int
+  userId    Int
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([userId])
+}
+
+model Task {
+  id           Int       @id @default(autoincrement())
+  title        String
+  description  String?
+  status       String    @default("pending") // pending | in_progress | completed
+  dueDate      DateTime?
+  projectId    Int
+  createdById  Int
+  createdAt    DateTime  @default(now())
+
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User              @relation("TaskCreator", fields: [createdById], references: [id])
+  comments    TaskComment[]
+  assignments TaskAssignment[]
+}
